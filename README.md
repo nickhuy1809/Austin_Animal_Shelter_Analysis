@@ -11,9 +11,9 @@ End-to-end data provenance audit, exploratory analysis, statistical inference, i
 
 | Member | Student ID | Questions Owned | Primary Responsibilities |
 |---|---|---|---|
-| **Cao Tấn Hoàng Huy** | `23127051` | **§4.1, §4.2, §4.6 (ML)** | Notebook integration, data-source reconciliation, project overview, and ML modeling |
-| **Tạ Bỉnh Phong** | `24127100` | **§4.4, §4.5** | Numerical EDA & data quality audit (`notebooks/AAC_Phan_Tich_Numeric.ipynb`), §4.6 validation support & interactive web demo (`ml_web_app/`) |
-| **Dư Hoài Phúc** | `24127104` | **§4.3, §4.8** *(and §4.7 TBD)* | Categorical EDA (§3) & seasonal/tail analyses |
+| **Cao Tấn Hoàng Huy** | `23127051` | **§4.6 (ML), §4.7, §4.8** | Notebook integration, data-source reconciliation, project overview, and ML modeling |
+| **Tạ Bỉnh Phong** | `24127100` | **§4.4, §4.5** | Numerical EDA & data quality audit (§§1.3–1.6, §2), §4.6 validation support & interactive web demo (`ml_web_app/`) |
+| **Dư Hoài Phúc** | `24127104` | **§4.1, §4.2, §4.3** | Categorical EDA (§3) and stray pathway / linkage analysis |
 
 ---
 
@@ -34,8 +34,7 @@ Austin_Animal_Shelter_Analysis/
 │   ├── plotting.py
 │   └── ml_pipeline.py
 ├── notebooks/
-│   ├── Austin_Animal_Center_EDA.ipynb     # Main end-to-end notebook (Collection, EDA, §4.1–§4.8, Conclusion, Reflections)
-│   └── AAC_Phan_Tich_Numeric.ipynb        # Deep-dive numerical audit & initial Q1–Q3 numerical notebook
+│   └── Austin_Animal_Center_EDA.ipynb     # Main end-to-end notebook (Collection, EDA, §4.1–§4.8, Conclusion, Reflections)
 ├── ml_web_app/                            # Interactive FastAPI + Chart.js web demo for §4.6 long-stay triage
 │   ├── app.py
 │   ├── train_model.py
@@ -67,14 +66,14 @@ Austin_Animal_Shelter_Analysis/
 
 | Section | Question | Owner | Depth / ML Method |
 |---|---|---|---|
-| **§4.1** | How do exit pathways and adoption rates differ for cats and dogs? | Cao Tấn Hoàng Huy (`23127051`) | D4, D5, D6 |
-| **§4.2** | What outcomes are recorded within 30 and 60 days of stray intake? | Cao Tấn Hoàng Huy (`23127051`) | D1, D3, D6 |
+| **§4.1** | How do exit pathways and adoption rates differ for cats and dogs? | Dư Hoài Phúc (`24127104`) | D4, D5, D6 |
+| **§4.2** | What outcomes are recorded within 30 and 60 days of stray intake? | Dư Hoài Phúc (`24127104`) | D1, D3, D6 |
 | **§4.3** | Among resolved stray episodes, how common are long stays and which outcomes follow? | Dư Hoài Phúc (`24127104`) | D3, D5, D6 |
 | **§4.4** | How do age and coat color relate to adoption wait and adoption by day 30 or 60? | Tạ Bỉnh Phong (`24127100`) | D3, D4, D5, D6 |
 | **§4.5** | How does recorded readmission to AAC vary by exit pathway and adoption subtype? | Tạ Bỉnh Phong (`24127100`) | D1–D5 |
 | **§4.6** | **ML:** Can intake-only information rank episodes likely to exceed 30 days? | Cao Tấn Hoàng Huy (`23127051`) | Time-embargoed CV, unseen-ID test, Pipeline, AP/PR, 38-week simulation |
-| **§4.7** | How much elapsed follow-up comes from stray episodes over 30 days? | *[Member TBD]* | D3, D5, D6 |
-| **§4.8** | Which months had the highest intake of stray kittens under eight weeks? | Dư Hoài Phúc (`24127104`) | D2, D3, D6 |
+| **§4.7** | How much elapsed follow-up comes from stray episodes over 30 days? | Cao Tấn Hoàng Huy (`23127051`) | D3, D5, D6 |
+| **§4.8** | Which months had the highest intake of stray kittens under eight weeks? | Cao Tấn Hoàng Huy (`23127051`) | D2, D3, D6 |
 
 ---
 
@@ -108,10 +107,9 @@ py -3.11 -m venv .venv
 - **Automatic:** Running `notebooks/Austin_Animal_Center_EDA.ipynb` downloads Kaggle Version 1 automatically into `aac_data/` (or set `AAC_DATA_DIR=data/raw`) and verifies SHA-256 checksums for all three CSVs.
 - **Manual:** Download [Kaggle Version 1 ZIP](https://www.kaggle.com/api/v1/datasets/download/aaronschlegel/austin-animal-center-shelter-intakes-and-outcomes?datasetVersionNumber=1) and extract `aac_intakes_outcomes.csv`, `aac_intakes.csv`, and `aac_outcomes.csv` into `data/raw/` (then export `AAC_DATA_DIR=data/raw` before launching Jupyter).
 
-### Step 3 — Run Notebooks in Order
+### Step 3 — Run the Notebook
 1. Launch JupyterLab from the repository root (`jupyter lab`).
-2. *(Optional numerical deep-dive)* Run `notebooks/AAC_Phan_Tich_Numeric.ipynb` (`Kernel -> Restart Kernel and Run All Cells`), which outputs cleaned tables into `data/processed/`.
-3. Run `notebooks/Austin_Animal_Center_EDA.ipynb` (`Kernel -> Restart Kernel and Run All Cells`) to reproduce all audits (§1), numerical/categorical EDA (§§2–3), analytical questions (§4.1–§4.8), and conclusions.
+2. Open `notebooks/Austin_Animal_Center_EDA.ipynb` and choose **Kernel -> Restart Kernel and Run All Cells** to reproduce all data audits (§1), numerical/categorical EDA (§§2–3), analytical questions (§4.1–§4.8), and conclusions.
 
 ### Step 4 — Launch the Interactive §4.6 ML Web Demo (`ml_web_app/`)
 ```powershell
