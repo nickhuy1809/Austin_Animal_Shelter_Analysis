@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Austin Animal Center · Dự đoán nguy cơ lưu trú dài ngày (&gt;30 ngày)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-badge">AAC</div>
+        <div>
+          <h1>Austin Animal Center · Dự đoán nguy cơ lưu trú dài ngày (&gt;30 ngày)</h1>
+          <p class="subtitle">Ứng dụng minh họa mô hình Học máy (§4.6) · Sử dụng 10 đặc trưng tại thời điểm tiếp nhận (không rò rỉ dữ liệu hậu kiểm)</p>
+        </div>
+      </div>
+      <div class="header-pills" id="header-pills">
+        <span class="pill pill-teal">HistGradientBoosting · AP <strong id="hdr-ap">0.401</strong></span>
+        <span class="pill pill-slate">Tập kiểm thử Unseen IDs: <strong id="hdr-unseen">11,774</strong></span>
+        <span class="pill pill-amber">Tỷ lệ nền: <strong id="hdr-base">16.9%</strong></span>
+      </div>
+    </div>
+    <nav class="tab-bar" role="tablist">
+      <button class="tab-btn active" data-tab="tab-triage" role="tab">1. Dự đoán một hồ sơ (Ngày tiếp nhận)</button>
+      <button class="tab-btn" data-tab="tab-simulator" role="tab">2. Mô phỏng phân bổ theo tuần (38 tuần)</button>
+      <button class="tab-btn" data-tab="tab-batch" role="tab">3. Dự đoán từ tệp CSV &amp; Đánh giá mô hình (§4.6)</button>
+    </nav>
+  </header>
+
+  <main class="container">
+    <!-- TAB 1: SINGLE INTAKE PREDICTION -->
+    <section id="tab-triage" class="tab-panel active">
+      <div class="preset-strip">
+        <span class="preset-title">Hồ sơ minh họa:</span>
+        <div id="preset-buttons" class="preset-buttons"></div>
+      </div>
+
+      <div class="grid-two">
+        <div class="card">
+          <div class="card-header">
+            <h2>Thông tin thú cưng tại thời điểm tiếp nhận</h2>
+            <span class="badge-note">10 biến đầu vào · Không dùng dữ liệu sau khi rời trại</span>
+          </div>
+          <form id="predict-form" class="form-grid">
+            <div class="field">
+              <label for="animal_type">Loài (Species)</label>
+              <select id="animal_type" name="animal_type" required>
+                <option value="Dog">Dog (Chó)</option>
+                <option value="Cat">Cat (Mèo)</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="age_value">Tuổi lúc tiếp nhận</label>
+              <div class="age-input-group">
+                <input id="age_value" type="number" min="0" step="1" value="14" required />
+                <select id="age_unit">
+                  <option value="1">Ngày</option>
+                  <option value="30">Tháng (~30 ngày)</option>
+                  <option value="365">Năm (~365 ngày)</option>
+                </select>
+              </div>
+              <small class="hint">Quy đổi: <span id="age-days-preview" class="mono">14</span> ngày</small>
+            </div>
+
+            <div class="field">
+              <label for="intake_type">Hình thức tiếp nhận (Intake Type)</label>
+              <select id="intake_type" name="intake_type" required></select>
+            </div>
+
+            <div class="field">
+              <label for="intake_condition">Tình trạng sức khỏe (Condition)</label>
+              <select id="intake_condition" name="intake_condition" required></select>
+            </div>
+
+            <div class="field">
+              <label for="sex_upon_intake">Giới tính &amp; Trạng thái triệt sản</label>
+              <select id="sex_upon_intake" name="sex_upon_intake" required></select>
+            </div>
+
+            <div class="field">
+              <label for="intake_month">Tháng tiếp nhận</label>
+              <select id="intake_month" name="intake_month" required></select>
+            </div>
+
+            <div class="field">
+              <label for="intake_weekday">Ngày trong tuần</label>
+              <select id="intake_weekday" name="intake_weekday" required></select>
+            </div>
+
+            <div class="field">
+              <label for="intake_hour">Giờ tiếp nhận (0–23h)</label>
+              <input id="intake_hour" name="intake_hour" type="number" min="0" max="23" value="14" required />
+            </div>
+
+            <div class="field field-wide">
+              <label for="breed">Giống (Breed)</label>
+              <input id="breed" name="breed" list="breed-list" value="Domestic Shorthair Mix" required />
+              <datalist id="breed-list"></datalist>
+            </div>
+
+            <div class="field field-wide">
+              <label for="color">Màu lông (Color)</label>
+              <input id="color" name="color" list="color-list" value="Black" required />
+              <datalist id="color-list"></datalist>
+            </div>
+
+            <div class="form-actions field-wide">
+              <button type="submit" class="btn btn-primary" id="predict-submit">Tính xác suất lưu trú &gt;30 ngày</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="stack">
+          <div class="card score-card">
+            <div class="card-header">
+              <h2>Kết quả dự đoán và đối chiếu mô hình chuẩn (Baseline)</h2>
+              <span id="risk-tier-badge" class="tier-badge tier-medium">Đang tải...</span>
+            </div>
+
+            <div class="score-hero">
+              <div class="gauge-wrap">
+                <div class="score-number mono" id="hgb-score-big">--%</div>
+                <div class="score-caption">Xác suất lưu trú &gt;30 ngày (HistGradientBoosting)</div>
+              </div>
+              <div class="threshold-meter">
+                <div class="meter-track">
+                  <div class="meter-fill" id="meter-fill" style="width: 0%;"></div>
+                  <div class="meter-marker marker-base" id="marker-base" title="Tỷ lệ nền (16.9%)"></div>
+                  <div class="meter-marker marker-cv" id="marker-cv" title="Ngưỡng Top 15% kiểm định chéo (CV-OOF)"></div>
+                  <div class="meter-marker marker-train" id="marker-train" title="Ngưỡng Top 15% tập huấn luyện"></div>
+                </div>
+                <div class="meter-legend">
+                  <span>Tỷ lệ nền: <strong class="mono" id="lbl-base">16.9%</strong></span>
+                  <span>Ngưỡng CV-OOF: <strong class="mono" id="lbl-cv">27.0%</strong></span>
+                  <span>Ngưỡng Train: <strong class="mono" id="lbl-train">31.6%</strong></span>
+                </div>
+              </div>
+            </div>
+
+            <div class="mini-kpi-grid">
+              <div class="mini-kpi">
+                <span class="mini-label">Hồi quy Logistic (Logistic Regression)</span>
+                <strong class="mini-val mono" id="logreg-score">--%</strong>
+                <span class="mini-sub">Mô hình tuyến tính đối chiếu</span>
+              </div>
+              <div class="mini-kpi">
+                <span class="mini-label">Quy tắc Loài × Tuổi (<span id="age-grp-name">--</span>)</span>
+                <strong class="mini-val mono" id="species-age-rate">--%</strong>
+                <span class="mini-sub">Tỷ lệ lịch sử trên tập huấn luyện</span>
+              </div>
+              <div class="mini-kpi">
+                <span class="mini-label">Phân vị trong nhóm tuổi</span>
+                <strong class="mini-val mono" id="group-pct">--</strong>
+                <span class="mini-sub">Thứ hạng trong cùng loài &amp; độ tuổi</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>Phân tích mức ảnh hưởng của từng đặc trưng</h2>
+              <span class="badge-note">Chênh lệch xác suất (điểm %) so với hồ sơ tham chiếu</span>
+            </div>
+            <div class="chart-box chart-box-sm">
+              <canvas id="local-impact-chart"></canvas>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>Gợi ý ưu tiên xử lý cho nhân viên trại</h2>
+            </div>
+            <ul id="recommendation-list" class="rec-list"></ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: 38-WEEK EQUAL-BUDGET SIMULATOR -->
+    <section id="tab-simulator" class="tab-panel">
+      <div class="card controls-card">
+        <div class="sim-controls">
+          <div class="control-item">
+            <label for="sim-quota">Tỷ lệ hồ sơ ưu tiên kiểm tra mỗi tuần (Quota): <strong class="mono" id="sim-quota-label">15%</strong></label>
+            <input id="sim-quota" type="range" min="5" max="35" step="1" value="15" />
+          </div>
+          <div class="control-item">
+            <label for="sim-week">Khoảng thời gian kiểm thử (2017):</label>
+            <select id="sim-week">
+              <option value="ALL">Toàn bộ 38 tuần hoàn chỉnh (01–09/2017)</option>
+            </select>
+          </div>
+          <div class="control-item toggle-item">
+            <label class="switch-label">
+              <input id="sim-live-only" type="checkbox" checked />
+              <span>Chỉ xếp hạng các hồ sơ <strong>còn ở trại</strong> lúc chốt tuần (loại bỏ cảnh báo sau khi đã rời trại)</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="kpi-row" id="sim-kpi-row"></div>
+
+      <div class="grid-two">
+        <div class="card">
+          <div class="card-header">
+            <h2>So sánh 4 quy tắc xếp hạng với cùng số lượng cảnh báo</h2>
+            <span class="badge-note" id="sim-scope-note">38 tuần · Top 15%</span>
+          </div>
+          <div class="chart-box">
+            <canvas id="sim-rules-chart"></canvas>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Chênh lệch số ca phát hiện theo tuần (Mô hình tổng quát − Quy tắc Loài × Tuổi)</h2>
+            <span class="badge-note">Số ca lưu trú &gt;30 ngày phát hiện thêm mỗi tuần</span>
+          </div>
+          <div class="chart-box">
+            <canvas id="sim-weekly-chart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" id="week-detail-card">
+        <div class="card-header">
+          <h2>Chi tiết danh sách hồ sơ theo tuần</h2>
+          <span class="badge-note" id="week-detail-hint">Chọn một tuần cụ thể ở thanh điều khiển trên để đối chiếu từng hồ sơ</span>
+        </div>
+        <div class="table-wrap" id="week-detail-wrap">
+          <p class="empty-state">Đang hiển thị số liệu tổng hợp của 38 tuần. Hãy chọn một tuần cụ thể (ví dụ <code>2017-05-15</code>) để đối chiếu các hồ sơ được chọn bởi Mô hình tổng quát và Quy tắc Loài × Tuổi.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: BATCH CSV & MODEL EVIDENCE -->
+    <section id="tab-batch" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <h2>Dự đoán hàng loạt từ tệp CSV</h2>
+          <div class="btn-group">
+            <a href="/api/sample_csv" class="btn btn-secondary" download>Tải tệp CSV mẫu (25 hồ sơ)</a>
+            <button type="button" class="btn btn-teal" id="btn-run-sample-batch">Dùng dữ liệu mẫu</button>
+          </div>
+        </div>
+
+        <div class="batch-controls">
+          <div class="file-drop" id="file-drop">
+            <input type="file" id="batch-file" accept=".csv" />
+            <span>Chọn tệp <code>.csv</code> gồm 10 cột thông tin tiếp nhận (hoặc bấm <strong>Dùng dữ liệu mẫu</strong> để chạy thử)</span>
+          </div>
+          <div class="control-item">
+            <label for="batch-quota">Tỷ lệ hồ sơ ưu tiên kiểm tra (Top %): <strong class="mono" id="batch-quota-label">15%</strong></label>
+            <input id="batch-quota" type="range" min="5" max="40" step="1" value="15" />
+          </div>
+          <button type="button" class="btn btn-primary" id="btn-upload-batch">Chạy dự đoán</button>
+        </div>
+
+        <div id="batch-summary" class="batch-summary hidden"></div>
+        <div class="table-wrap hidden" id="batch-table-wrap"></div>
+      </div>
+
+      <div class="grid-two">
+        <div class="card">
+          <div class="card-header">
+            <h2>Đường cong Precision–Recall trên tập kiểm thử (Unseen IDs · §4.6)</h2>
+            <span class="badge-note">Chọn Average Precision do tỷ lệ lớp dương chỉ 16,9%</span>
+          </div>
+          <div class="chart-box">
+            <canvas id="pr-curve-chart"></canvas>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Độ quan trọng hoán vị (Permutation Importance)</h2>
+            <span class="badge-note">Mức giảm Average Precision khi xáo trộn từng biến trên tập Unseen IDs</span>
+          </div>
+          <div class="chart-box">
+            <canvas id="perm-chart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>Kiểm tra chống rò rỉ dữ liệu (Data Leakage — 41 biến gốc)</h2>
+          <span class="badge-note">Giữ lại đúng 10 biến có sẵn lúc tiếp nhận</span>
+        </div>
+        <div class="table-wrap" id="leakage-table-wrap"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>CSC17104 · Austin Animal Center Long-Stay Prediction Demo (§4.6) · Huấn luyện trên dữ liệu 2014–2016 (embargo 30 ngày) &amp; đánh giá trên tập Unseen Animal IDs năm 2017</span>
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
