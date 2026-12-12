@@ -22,7 +22,8 @@ from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, OrdinalEnc
 from threadpoolctl import threadpool_limits
 
 BASE_DIR = Path(__file__).resolve().parent
-DATA_PATH = BASE_DIR.parent / "aac_intakes_outcomes_clean.csv"
+PROCESSED_DATA_PATH = BASE_DIR.parent / "data" / "processed" / "aac_intakes_outcomes_clean.csv"
+DATA_PATH = PROCESSED_DATA_PATH if PROCESSED_DATA_PATH.exists() else (BASE_DIR.parent / "aac_intakes_outcomes_clean.csv")
 ARTIFACTS_DIR = BASE_DIR / "artifacts"
 
 AGE_COL = "age_upon_intake_(days)"

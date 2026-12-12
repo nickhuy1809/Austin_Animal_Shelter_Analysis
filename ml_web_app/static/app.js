@@ -4,6 +4,7 @@ const state = {
   meta: null,
   charts: {},
   lastBatchRows: [],
+  selectedRule: "Global Model Score",
 };
 
 const MONTH_NAMES = [
@@ -164,32 +165,56 @@ async function runSimulation() {
   const quota = document.getElementById("sim-quota").value;
   const week = document.getElementById("sim-week").value;
   const liveOnly = document.getElementById("sim-live-only").checked;
+  const selectedRule = state.selectedRule || "Global Model Score";
   document.getElementById("sim-quota-label").textContent = `${quota}%`;
   document.getElementById("sim-scope-note").textContent =
     `${week === "ALL" ? "38 tuần" : `Tuần ${week}`} · Top ${quota}%`;
 
-  const res = await fetch(`/api/simulate?quota_pct=${quota}&week=${encodeURIComponent(week)}&live_only=${liveOnly}`);
+  const res = await fetch(
+    `/api/simulate?quota_pct=${quota}&week=${encodeURIComponent(week)}&live_only=${liveOnly}&selected_rule=${encodeURIComponent(selectedRule)}`
+  );
   if (!res.ok) return;
   const sim = await res.json();
+  state.selectedRule = sim.selected_rule;
 
   const kpiRow = document.getElementById("sim-kpi-row");
-  kpiRow.innerHTML = sim.rules.map((r, idx) => `
-    <div class="kpi-card ${idx === 0 ? "kpi-highlight" : ""}">
-      <div class="kpi-title">${r.rule}</div>
-      <div class="kpi-main mono">${r.detected_gt_30.toLocaleString()} <span style="font-size:0.85rem;font-weight:500;color:#5a6b7b">/ ${r.alerts.toLocaleString()} lượt chọn</span></div>
-      <div class="kpi-meta">
-        Precision: <strong class="mono">${r.precision_pct}%</strong> · Recall: <strong class="mono">${r.recall_pct}%</strong><br/>
-        Recall (chó trưởng thành): <strong class="mono">${r.adult_dog_recall_pct}%</strong>${!sim.live_only ? ` · Cảnh báo trễ: <strong class="mono">${r.stale_alerts}</strong>` : ""}
+  kpiRow.innerHTML = sim.rules.map((r) => {
+    const isSel = r.rule === sim.selected_rule;
+    return `
+      <div class="kpi-card ${isSel ? "kpi-highlight" : ""}" data-rule="${r.rule}" role="button" tabindex="0">
+        <div class="kpi-head">
+          <div class="kpi-title">${r.rule}</div>
+          <span class="kpi-click-hint">${isSel ? "Đang xem" : "Nhấn để xem"}</span>
+        </div>
+        <div class="kpi-main mono">${r.detected_gt_30.toLocaleString()} <span style="font-size:0.85rem;font-weight:500;color:#5a6b7b">/ ${r.alerts.toLocaleString()} lượt chọn</span></div>
+        <div class="kpi-meta">
+          Precision: <strong class="mono">${r.precision_pct}%</strong> · Recall: <strong class="mono">${r.recall_pct}%</strong><br/>
+          Recall (chó trưởng thành): <strong class="mono">${r.adult_dog_recall_pct}%</strong>${!sim.live_only ? ` · Cảnh báo trễ: <strong class="mono">${r.stale_alerts}</strong>` : ""}
+        </div>
       </div>
-    </div>
-  `).join("");
+    `;
+  }).join("");
 
-  renderSimRulesChart(sim.rules);
-  renderSimWeeklyChart(sim.weekly_gain_series);
+  kpiRow.querySelectorAll(".kpi-card").forEach((card) => {
+    const activate = () => {
+      state.selectedRule = card.dataset.rule;
+      runSimulation();
+    };
+    card.addEventListener("click", activate);
+    card.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        activate();
+      }
+    });
+  });
+
+  renderSimRulesChart(sim.rules, sim.selected_rule);
+  renderSimWeeklyChart(sim.weekly_gain_series, sim.selected_rule);
   renderWeekDetailTable(sim);
 }
 
-function renderSimRulesChart(rules) {
+function renderSimRulesChart(rules, selectedRule) {
   const ctx = document.getElementById("sim-rules-chart");
   if (state.charts.simRules) state.charts.simRules.destroy();
   state.charts.simRules = new Chart(ctx, {
@@ -200,7 +225,9 @@ function renderSimRulesChart(rules) {
         {
           label: "Phát hiện đúng (>30 ngày)",
           data: rules.map((r) => r.detected_gt_30),
-          backgroundColor: "#0f766e",
+          backgroundColor: rules.map((r) => (r.rule === selectedRule ? "#0f766e" : "rgba(15, 118, 110, 0.48)")),
+          borderColor: rules.map((r) => (r.rule === selectedRule ? "#0b4f4a" : "transparent")),
+          borderWidth: rules.map((r) => (r.rule === selectedRule ? 2 : 0)),
           borderRadius: 5,
         },
         {
@@ -222,40 +249,114 @@ function renderSimRulesChart(rules) {
   });
 }
 
-function renderSimWeeklyChart(series) {
+function renderSimWeeklyChart(series, selectedRule) {
   const ctx = document.getElementById("sim-weekly-chart");
+  const titleEl = document.getElementById("sim-weekly-title");
+  const badgeEl = document.getElementById("sim-weekly-badge");
   if (state.charts.simWeekly) state.charts.simWeekly.destroy();
-  const gains = series.map((d) => d.gain);
-  state.charts.simWeekly = new Chart(ctx, {
-    type: "bar",
-    data: {
-      labels: series.map((d) => d.week.slice(5)),
-      datasets: [{
-        label: "Chênh lệch ca >30 ngày (Mô hình − Loài×Tuổi)",
-        data: gains,
-        backgroundColor: gains.map((g) => (g >= 0 ? "rgba(15, 118, 110, 0.85)" : "rgba(220, 38, 38, 0.78)")),
-        borderRadius: 3,
-      }],
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: { legend: { display: false } },
-      scales: {
-        x: { grid: { display: false } },
-        y: { title: { display: true, text: "Chênh lệch số ca phát hiện / tuần" } },
+
+  if (selectedRule === "Global Model Score") {
+    titleEl.textContent = "Chênh lệch số ca phát hiện theo tuần (Mô hình tổng quát − Quy tắc Loài × Tuổi)";
+    badgeEl.textContent = "Số ca lưu trú >30 ngày phát hiện thêm mỗi tuần";
+    const gains = series.map((d) => d.gain);
+    state.charts.simWeekly = new Chart(ctx, {
+      type: "bar",
+      data: {
+        labels: series.map((d) => d.week.slice(5)),
+        datasets: [{
+          label: "Chênh lệch ca >30 ngày (Mô hình − Loài×Tuổi)",
+          data: gains,
+          backgroundColor: gains.map((g) => (g >= 0 ? "rgba(15, 118, 110, 0.85)" : "rgba(220, 38, 38, 0.78)")),
+          borderRadius: 3,
+        }],
       },
-    },
-  });
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { grid: { display: false } },
+          y: { title: { display: true, text: "Chênh lệch số ca phát hiện / tuần" } },
+        },
+      },
+    });
+  } else {
+    titleEl.textContent = `Số ca >30 ngày phát hiện theo tuần: ${selectedRule} so với Mô hình tổng quát`;
+    badgeEl.textContent = "Đối chiếu hiệu quả từng tuần ở cùng hạn mức";
+    state.charts.simWeekly = new Chart(ctx, {
+      type: "line",
+      data: {
+        labels: series.map((d) => d.week.slice(5)),
+        datasets: [
+          {
+            label: selectedRule,
+            data: series.map((d) => d.selected_hits),
+            borderColor: "#d97706",
+            backgroundColor: "rgba(217, 119, 6, 0.14)",
+            borderWidth: 2.2,
+            tension: 0.2,
+            pointRadius: 2.5,
+          },
+          {
+            label: "Global Model Score",
+            data: series.map((d) => d.global_hits),
+            borderColor: "#0f766e",
+            borderDash: [5, 4],
+            borderWidth: 2,
+            tension: 0.2,
+            pointRadius: 2,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          x: { grid: { display: false } },
+          y: { beginAtZero: true, title: { display: true, text: "Số ca >30 ngày phát hiện được" } },
+        },
+      },
+    });
+  }
 }
 
 function renderWeekDetailTable(sim) {
   const wrap = document.getElementById("week-detail-wrap");
-  if (!sim.inspect_rows || sim.inspect_rows.length === 0) {
-    wrap.innerHTML = `<p class="empty-state">Đang hiển thị số liệu tổng hợp của 38 tuần. Hãy chọn một tuần cụ thể (ví dụ <code>2017-05-15</code>) để đối chiếu các hồ sơ được chọn bởi Mô hình tổng quát và Quy tắc Loài × Tuổi.</p>`;
-    return;
-  }
-  const rowsHtml = sim.inspect_rows.map((r) => `
+  const titleEl = document.getElementById("week-detail-title");
+  titleEl.textContent = `Phân bổ theo Loài × Nhóm tuổi & Danh sách hồ sơ — ${sim.selected_rule}`;
+
+  const subgroupHtml = `
+    <h3 class="detail-section-title">1. Phân bổ lượt chọn và độ phủ (Recall) theo Loài × Nhóm tuổi (${sim.selected_rule})</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>Loài</th><th>Nhóm tuổi</th><th>Tổng hồ sơ</th><th>Số ca &gt;30 ngày</th>
+          <th>Lượt được chọn</th><th>Tỷ trọng lượt chọn</th><th>Phát hiện đúng</th><th>Precision</th><th>Recall nhóm</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${(sim.subgroup_breakdown || []).map((g) => `
+          <tr class="${g.is_adult_dog ? "row-adult-dog" : ""}">
+            <td><strong>${g.animal_type}</strong></td>
+            <td>${g.age_group}${g.is_adult_dog ? ' <span class="tag tag-amber">Chó trưởng thành</span>' : ""}</td>
+            <td class="mono">${g.total_cases.toLocaleString()}</td>
+            <td class="mono">${g.positives_gt_30.toLocaleString()}</td>
+            <td class="mono"><strong>${g.alerts_assigned.toLocaleString()}</strong></td>
+            <td class="mono">${g.alert_share_pct}%</td>
+            <td class="mono">${g.detected_gt_30.toLocaleString()}</td>
+            <td class="mono">${g.precision_pct}%</td>
+            <td class="mono"><strong>${g.recall_pct}%</strong></td>
+          </tr>
+        `).join("")}
+      </tbody>
+    </table>
+  `;
+
+  const listTitle = sim.week === "ALL"
+    ? `2. 25 hồ sơ tiêu biểu được chọn bởi ${sim.selected_rule} (trên toàn bộ 38 tuần)`
+    : `2. Top 40 hồ sơ trong tuần ${sim.week} (ưu tiên các hồ sơ được chọn bởi ${sim.selected_rule})`;
+
+  const rowsHtml = (sim.inspect_rows || []).map((r) => `
     <tr>
       <td class="mono">${r.animal_id}</td>
       <td>${r.animal_type} (${r.age_group})</td>
@@ -263,24 +364,27 @@ function renderWeekDetailTable(sim) {
       <td>${r.breed}</td>
       <td class="mono"><strong>${r.raw_score_pct}%</strong></td>
       <td class="mono">${r.age_rule_pct}%</td>
-      <td>${r.flagged_global ? '<span class="tag tag-green">Chọn (Mô hình)</span>' : '<span class="tag tag-slate">—</span>'}</td>
-      <td>${r.flagged_age_rule ? '<span class="tag tag-amber">Chọn (Quy tắc)</span>' : '<span class="tag tag-slate">—</span>'}</td>
+      <td>${r.flagged_selected ? `<span class="tag tag-green">Chọn (${sim.selected_rule === "Global Model Score" ? "Mô hình" : "Quy tắc này"})</span>` : '<span class="tag tag-slate">—</span>'}</td>
+      <td>${r.flagged_global ? '<span class="tag tag-amber">Chọn (Global)</span>' : '<span class="tag tag-slate">—</span>'}</td>
       <td class="mono">${r.actual_days} ngày ${r.actual_gt_30 ? '<span class="tag tag-red">&gt;30d</span>' : '<span class="tag tag-slate">≤30d</span>'}</td>
       <td>${r.outcome_type}</td>
     </tr>
   `).join("");
 
-  wrap.innerHTML = `
+  const recordsHtml = `
+    <h3 class="detail-section-title">${listTitle}</h3>
     <table>
       <thead>
         <tr>
           <th>Animal ID</th><th>Loài / Tuổi</th><th>Tiếp nhận</th><th>Giống</th>
-          <th>Xác suất Mô hình</th><th>Tỷ lệ Loài×Tuổi</th><th>Mô hình tổng quát</th><th>Quy tắc Loài×Tuổi</th><th>Lưu trú thực tế</th><th>Kết cục</th>
+          <th>Xác suất Mô hình</th><th>Tỷ lệ Loài×Tuổi</th><th>${sim.selected_rule}</th><th>Global Model</th><th>Lưu trú thực tế</th><th>Kết cục</th>
         </tr>
       </thead>
       <tbody>${rowsHtml}</tbody>
     </table>
   `;
+
+  wrap.innerHTML = subgroupHtml + recordsHtml;
 }
 
 async function runBatchScoring(useSample = false) {

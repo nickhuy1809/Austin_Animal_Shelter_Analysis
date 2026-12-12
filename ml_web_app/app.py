@@ -192,6 +192,7 @@ def simulate_weekly(
     quota_pct: float = Query(15.0, ge=5.0, le=35.0),
     week: str = Query("ALL"),
     live_only: bool = Query(True),
+    selected_rule: str = Query("Global Model Score"),
 ) -> dict[str, Any]:
     load_artifacts()
     df: pd.DataFrame = _STATE["weekly_df"].copy()
@@ -221,6 +222,9 @@ def simulate_weekly(
         ("Longest Wait", "intake_datetime", True),
         ("Within-Group Percentile", "group_percentile", False),
     ]
+    rule_meta = {label: (col, asc) for label, col, asc in rules}
+    if selected_rule not in rule_meta:
+        selected_rule = "Global Model Score"
 
     rule_picks: dict[str, pd.Series] = {}
     summary_rules: list[dict[str, Any]] = []
@@ -256,55 +260,103 @@ def simulate_weekly(
             "median_delay_hours": round(med_delay, 1),
         })
 
-    # Weekly paired gain series (Global Model Score - Species × Age Rule)
+    # Weekly paired comparison series across all 38 weeks
     global_hits_w = (rule_picks["Global Model Score"] & df["stay_gt_30"].eq(1)).groupby(df["week"]).sum()
     age_hits_w = (rule_picks["Species × Age Rule"] & df["stay_gt_30"].eq(1)).groupby(df["week"]).sum()
+    selected_hits_w = (rule_picks[selected_rule] & df["stay_gt_30"].eq(1)).groupby(df["week"]).sum()
     for wk in sorted(df["week"].unique()):
         g_h = int(global_hits_w.get(wk, 0))
         a_h = int(age_hits_w.get(wk, 0))
+        s_h = int(selected_hits_w.get(wk, 0))
         weekly_gain_series.append({
             "week": wk,
             "global_hits": g_h,
             "age_rule_hits": a_h,
+            "selected_hits": s_h,
             "gain": g_h - a_h,
+            "diff_vs_global": s_h - g_h,
             "quota": int(effective_quota.get(wk, 0)),
         })
 
-    # Inspectable row list when a specific week is selected (or top 25 highest-scored live candidates across all weeks)
+    # Subgroup breakdown by (animal_type, age_group) for the selected rule
+    scope_mask = pd.Series(True, index=df.index) if week == "ALL" else df["week"].eq(week)
+    scope_df = df.loc[scope_mask].copy()
+    scope_picked = rule_picks[selected_rule].loc[scope_mask]
+    total_selected_alerts = int(scope_picked.sum())
+    age_order = ["<2 mo", "2–6 mo", "6–12 mo", "1–3 yr", "3+ yr"]
+    subgroup_breakdown: list[dict[str, Any]] = []
+    for sp in ["Cat", "Dog"]:
+        for ag in age_order:
+            grp_mask = scope_df["animal_type"].eq(sp) & scope_df["age_group"].eq(ag)
+            n_cases = int(grp_mask.sum())
+            n_pos = int((grp_mask & scope_df["stay_gt_30"].eq(1)).sum())
+            n_alerts = int((grp_mask & scope_picked).sum())
+            n_det = int((grp_mask & scope_picked & scope_df["stay_gt_30"].eq(1)).sum())
+            subgroup_breakdown.append({
+                "animal_type": sp,
+                "age_group": ag,
+                "total_cases": n_cases,
+                "positives_gt_30": n_pos,
+                "alerts_assigned": n_alerts,
+                "alert_share_pct": round((100.0 * n_alerts / total_selected_alerts) if total_selected_alerts else 0.0, 1),
+                "detected_gt_30": n_det,
+                "recall_pct": round((100.0 * n_det / n_pos) if n_pos else 0.0, 1),
+                "precision_pct": round((100.0 * n_det / n_alerts) if n_alerts else 0.0, 1),
+                "is_adult_dog": sp == "Dog" and ag in {"1–3 yr", "3+ yr"},
+            })
+
+    # Inspectable row list (week-level top 40, or top 25 flagged sample rows across 38 weeks for selected_rule)
+    sel_col, sel_asc = rule_meta[selected_rule]
     inspect_rows: list[dict[str, Any]] = []
     if week != "ALL":
-        sub_idx = df.index[df["week"].eq(week)]
-        sub = df.loc[sub_idx].copy()
-        sub["flagged_global"] = rule_picks["Global Model Score"].loc[sub_idx].to_numpy()
-        sub["flagged_age_rule"] = rule_picks["Species × Age Rule"].loc[sub_idx].to_numpy()
-        sub = sub.sort_values(["flagged_global", "raw_score"], ascending=[False, False], kind="stable").head(40)
-        for _, r in sub.iterrows():
-            inspect_rows.append({
-                "animal_id": r["animal_id"],
-                "animal_type": r["animal_type"],
-                "age_group": r["age_group"],
-                "intake_type": r["intake_type"],
-                "intake_condition": r["intake_condition"],
-                "breed": r["breed"],
-                "raw_score_pct": round(float(r["raw_score"]) * 100.0, 1),
-                "age_rule_pct": round(float(r["training_age_rate"]) * 100.0, 1),
-                "flagged_global": bool(r["flagged_global"]),
-                "flagged_age_rule": bool(r["flagged_age_rule"]),
-                "actual_days": r["time_in_shelter_days"],
-                "actual_gt_30": bool(r["stay_gt_30"]),
-                "outcome_type": r["outcome_type"],
-                "live_at_release": bool(r["live_at_release"]),
-            })
+        sub = scope_df.copy()
+        sub["flagged_global"] = rule_picks["Global Model Score"].loc[scope_mask].to_numpy()
+        sub["flagged_age_rule"] = rule_picks["Species × Age Rule"].loc[scope_mask].to_numpy()
+        sub["flagged_selected"] = scope_picked.to_numpy()
+        sort_cols = ["flagged_selected", sel_col, "intake_datetime"] if sel_col != "intake_datetime" else ["flagged_selected", "intake_datetime"]
+        sort_asc = [False, sel_asc, True] if sel_col != "intake_datetime" else [False, True]
+        sub = sub.sort_values(sort_cols, ascending=sort_asc, kind="stable").head(40)
+    else:
+        sub = scope_df.loc[scope_picked].copy()
+        sub["flagged_global"] = rule_picks["Global Model Score"].loc[sub.index].to_numpy()
+        sub["flagged_age_rule"] = rule_picks["Species × Age Rule"].loc[sub.index].to_numpy()
+        sub["flagged_selected"] = True
+        sort_cols = [sel_col, "intake_datetime"] if sel_col != "intake_datetime" else ["intake_datetime"]
+        sort_asc = [sel_asc, True] if sel_col != "intake_datetime" else True
+        sub = sub.sort_values(sort_cols, ascending=sort_asc, kind="stable").head(25)
+
+    for _, r in sub.iterrows():
+        inspect_rows.append({
+            "animal_id": r["animal_id"],
+            "intake_datetime": r["intake_datetime"],
+            "animal_type": r["animal_type"],
+            "age_group": r["age_group"],
+            "intake_type": r["intake_type"],
+            "intake_condition": r["intake_condition"],
+            "breed": r["breed"],
+            "raw_score_pct": round(float(r["raw_score"]) * 100.0, 1),
+            "age_rule_pct": round(float(r["training_age_rate"]) * 100.0, 1),
+            "group_percentile_pct": round(float(r["group_percentile"]) * 100.0, 1),
+            "flagged_global": bool(r["flagged_global"]),
+            "flagged_age_rule": bool(r["flagged_age_rule"]),
+            "flagged_selected": bool(r["flagged_selected"]),
+            "actual_days": r["time_in_shelter_days"],
+            "actual_gt_30": bool(r["stay_gt_30"]),
+            "outcome_type": r["outcome_type"],
+            "live_at_release": bool(r["live_at_release"]),
+        })
 
     return {
         "quota_pct": quota_pct,
         "week": week,
         "live_only": live_only,
-        "total_eligible": int(len(df) if week == "ALL" else df["week"].eq(week).sum()),
+        "selected_rule": selected_rule,
+        "total_eligible": int(len(scope_df)),
         "total_positives": total_positives,
         "total_adult_dog_positives": total_adult_pos,
         "rules": summary_rules,
         "weekly_gain_series": weekly_gain_series,
+        "subgroup_breakdown": subgroup_breakdown,
         "inspect_rows": inspect_rows,
     }
 
