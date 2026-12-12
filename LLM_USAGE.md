@@ -9,17 +9,17 @@
 
 | # | Giai đoạn | Thành viên | Công cụ | Nội dung tra cứu / hỏi | Cách áp dụng và kiểm chứng kết quả |
 |---|---|---|---|---|---|
-| 1 | Tổng hợp notebook & câu hỏi phụ trách | Cao Tấn Hoàng Huy — 23127051 | *[Tự điền công cụ]* | *[Tự điền nội dung hỏi khi tổng hợp notebook / đối chiếu nguồn]* | *[Tự điền cách kiểm chứng và chỉnh sửa]* |
-| 2 | EDA cột numeric & kiểm toán chất lượng (`AAC_Phan_Tich_Numeric.ipynb`) | Tạ Bỉnh Phong — 24127100 | **Codex** | Research cách kiểm tra chéo timestamp bị đảo giữa bảng ghép và bảng nguồn; đối chiếu công thức tính tuổi, đơn vị ngày/tuần/tháng/năm và kiểm tra phân nhóm Spearman | Viết code đối soát: phát hiện 497 dòng đảo giờ vào/ra, 76.885 dòng `dob_monthyear` bị lặp, `intake_number` đếm ngược 100%, và 179 ca tháng 3/2018 bị khuyết trong bản 2018 (đối chiếu qua bản 2024). |
+| 1 | Tổng hợp notebook & câu hỏi §4.6–§4.8 | Cao Tấn Hoàng Huy — 23127051 | *[Tự điền công cụ]* | *[Tự điền nội dung hỏi khi tổng hợp notebook / đối chiếu nguồn / §4.6–§4.8]* | *[Tự điền cách kiểm chứng và chỉnh sửa]* |
+| 2 | EDA cột numeric & kiểm toán chất lượng (§§1.3–1.6, §2) | Tạ Bỉnh Phong — 24127100 | **Codex** | Research cách kiểm tra chéo timestamp bị đảo giữa bảng ghép và bảng nguồn; đối chiếu công thức tính tuổi, đơn vị ngày/tuần/tháng/năm và kiểm tra phân nhóm Spearman | Viết code đối soát: phát hiện 497 dòng đảo giờ vào/ra, 76.885 dòng `dob_monthyear` bị lặp, `intake_number` đếm ngược 100%, và 179 ca tháng 3/2018 bị khuyết trong bản 2018 (đối chiếu qua bản 2024). |
 | 3 | Phân tích thống kê §4.4–4.5 | Tạ Bỉnh Phong — 24127100 | **Antigravity** | Research lý thuyết chuẩn hóa trực tiếp trên tập giao chung (common-support), bootstrap theo cụm `animal_id` để tránh trùng lặp cá thể, và kiểm tra độ nhạy khi thời điểm xuất trại mơ hồ | Tham khảo hướng dẫn cú pháp `np.bincount` để tính trọng số cụm nhanh và chính xác; đối chiếu lại từng bảng tổng hợp thủ công trên `valid_df` (79.139 dòng) để xác nhận khoảng tin cậy 95%. |
 | 4 | Kiểm tra chống rò rỉ & hỗ trợ mô phỏng tuần §4.6 (câu chính của Cao Tấn Hoàng Huy) | Tạ Bỉnh Phong — 24127100 | **Antigravity** | Research tiêu chí đánh giá khi lớp mất cân bằng (Average Precision vs. Accuracy/ROC-AUC ở tỷ lệ nền 16,9%), thiết kế time-embargo 30 ngày, tập kiểm thử unseen IDs và cấu trúc `ColumnTransformer` + `HistGradientBoostingClassifier` | Tự kiểm soát danh sách 41 cột bằng `assert` để bảo đảm chỉ giữ đúng 10 đặc trưng lúc tiếp nhận; đối chiếu kết quả CV (AP 0,445) và unseen IDs (AP 0,402) cùng mô phỏng 38 tuần (1.832 cảnh báo). |
-| 5 | EDA cột categorical (§3) & câu hỏi phụ trách | Dư Hoài Phúc — 24127104 | *[Tự điền công cụ]* | *[Tự điền nội dung hỏi khi làm EDA categorical & câu phụ trách]* | *[Tự điền cách kiểm chứng và chỉnh sửa]* |
+| 5 | EDA cột categorical (§3) & câu hỏi §4.1–§4.3 | Dư Hoài Phúc — 24127104 | *[Tự điền công cụ]* | *[Tự điền nội dung hỏi khi làm EDA categorical & §4.1–§4.3]* | *[Tự điền cách kiểm chứng và chỉnh sửa]* |
 
 ---
 
 ## Chi tiết quá trình sử dụng của Tạ Bỉnh Phong (Antigravity & Codex)
 
-### 1. Research phương pháp và kiểm tra chéo dữ liệu số (`AAC_Phan_Tich_Numeric.ipynb`)
+### 1. Research phương pháp và kiểm tra chéo dữ liệu số (§§1.3–1.6, §2)
 - **Công cụ:** Codex.
 - **Nội dung tìm hiểu:**
   - Cách nhận diện nghịch đảo dấu khi gộp dữ liệu (Simpson's paradox) bằng tương quan hạng Spearman theo phân nhóm.
@@ -44,7 +44,7 @@
 
 ---
 
-## Phần ghi chú dành cho Thành viên 1 & Dư Hoài Phúc
+## Phần ghi chú dành cho Cao Tấn Hoàng Huy & Dư Hoài Phúc
 
-- ****Cao Tấn Hoàng Huy (`23127051`)**:** *[Điền chi tiết các lần dùng LLM (nếu có) cho phần tổng hợp notebook, đối chiếu tài liệu nguồn và các câu phụ trách.]*
-- **Thành viên 3 (`Dư Hoài Phúc — 24127104`):** *[Điền chi tiết các lần dùng LLM (nếu có) cho phần EDA cột categorical và các câu phụ trách.]*
+- **Cao Tấn Hoàng Huy (`23127051`):** *[Điền chi tiết các lần dùng LLM (nếu có) cho phần tổng hợp notebook, đối chiếu tài liệu nguồn và các câu §4.6–§4.8.]*
+- **Dư Hoài Phúc (`24127104`):** *[Điền chi tiết các lần dùng LLM (nếu có) cho phần EDA cột categorical và các câu §4.1–§4.3.]*
