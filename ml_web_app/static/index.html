@@ -221,8 +221,8 @@
 
         <div class="card">
           <div class="card-header">
-            <h2>Chênh lệch số ca phát hiện theo tuần (Mô hình tổng quát − Quy tắc Loài × Tuổi)</h2>
-            <span class="badge-note">Số ca lưu trú &gt;30 ngày phát hiện thêm mỗi tuần</span>
+            <h2 id="sim-weekly-title">Chênh lệch số ca phát hiện theo tuần (Mô hình tổng quát − Quy tắc Loài × Tuổi)</h2>
+            <span class="badge-note" id="sim-weekly-badge">Số ca lưu trú &gt;30 ngày phát hiện thêm mỗi tuần</span>
           </div>
           <div class="chart-box">
             <canvas id="sim-weekly-chart"></canvas>
@@ -232,11 +232,11 @@
 
       <div class="card" id="week-detail-card">
         <div class="card-header">
-          <h2>Chi tiết danh sách hồ sơ theo tuần</h2>
-          <span class="badge-note" id="week-detail-hint">Chọn một tuần cụ thể ở thanh điều khiển trên để đối chiếu từng hồ sơ</span>
+          <h2 id="week-detail-title">Phân bổ theo Loài × Nhóm tuổi &amp; Danh sách hồ sơ — Global Model Score</h2>
+          <span class="badge-note" id="week-detail-hint">Nhấn vào từng thẻ quy tắc phía trên để đối chiếu phân bổ theo độ tuổi và danh sách hồ sơ</span>
         </div>
         <div class="table-wrap" id="week-detail-wrap">
-          <p class="empty-state">Đang hiển thị số liệu tổng hợp của 38 tuần. Hãy chọn một tuần cụ thể (ví dụ <code>2017-05-15</code>) để đối chiếu các hồ sơ được chọn bởi Mô hình tổng quát và Quy tắc Loài × Tuổi.</p>
+          <p class="empty-state">Đang tải dữ liệu phân bổ...</p>
         </div>
       </div>
     </section>
