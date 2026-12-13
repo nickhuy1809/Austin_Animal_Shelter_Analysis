@@ -91,24 +91,24 @@ Austin_Animal_Shelter_Analysis/
 
 ### Step 1 — Create the Environment
 
-**Option A: Conda (`environment.yml`)**
+**Option A: Conda (`environment.yml`, Python 3.11 — recommended cross-platform setup)**
 ```bash
 conda env create -f environment.yml
 conda activate aac-ds-env
 ```
 
-**Option B: Python `venv` + `requirements.txt`**
+**Option B: Python `venv` + `requirements.txt` (exact pinned Windows CPython 3.14 snapshot used for saved outputs)**
 ```powershell
-py -3.11 -m venv .venv
+py -3.14 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
 ### Step 2 — Obtain the Dataset
-- **Automatic:** Running `notebooks/Austin_Animal_Center_EDA.ipynb` downloads Kaggle Version 1 automatically into `aac_data/` (or set `AAC_DATA_DIR=data/raw`) and verifies SHA-256 checksums for all three CSVs.
-- **Manual:** Download [Kaggle Version 1 ZIP](https://www.kaggle.com/api/v1/datasets/download/aaronschlegel/austin-animal-center-shelter-intakes-and-outcomes?datasetVersionNumber=1) and extract `aac_intakes_outcomes.csv`, `aac_intakes.csv`, and `aac_outcomes.csv` into `data/raw/` (then export `AAC_DATA_DIR=data/raw` before launching Jupyter).
+- **Automatic:** Running `notebooks/Austin_Animal_Center_EDA.ipynb` (which resolves paths via `src/data_loader.py`) downloads Kaggle Version 1 automatically into `data/raw/` (or `AAC_DATA_DIR` if set) and verifies SHA-256 checksums for all three CSVs.
+- **Manual:** Download [Kaggle Version 1 ZIP](https://www.kaggle.com/api/v1/datasets/download/aaronschlegel/austin-animal-center-shelter-intakes-and-outcomes?datasetVersionNumber=1) and extract `aac_intakes_outcomes.csv`, `aac_intakes.csv`, and `aac_outcomes.csv` into `data/raw/` (or set `AAC_DATA_DIR` to an existing directory).
 
 ### Step 3 — Run the Notebook
-1. Launch JupyterLab from the repository root (`jupyter lab`).
+1. Launch JupyterLab from the **repository root** (`jupyter lab`), so `notebooks/Austin_Animal_Center_EDA.ipynb` resolves `src/` and `data/raw/` cleanly.
 2. Open `notebooks/Austin_Animal_Center_EDA.ipynb` and choose **Kernel -> Restart Kernel and Run All Cells** to reproduce all data audits (§1), numerical/categorical EDA (§§2–3), analytical questions (§4.1–§4.8), and conclusions.
 
 ### Step 4 — Launch the Interactive §4.6 ML Web Demo (`ml_web_app/`)
