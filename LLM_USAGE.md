@@ -90,5 +90,3 @@
 
 - **Nội dung trao đổi.** Codex hỗ trợ dùng chung ngưỡng 30 và 60 ngày cho hai loài, vẽ đường tỷ lệ lượt vượt từng mốc và lập bảng kết cục của nhóm trên 60 ngày. Codex cũng hỗ trợ biên tập biểu đồ và bản tóm tắt tiếng Anh, ghi rõ mẫu số và phạm vi lịch sử.
 - **Cách kiểm chứng.** Đọc độ dài lượt trên tập ghép được đúng một kết cục đã ghi loại. Có 8,9% lượt mèo và 5,2% lượt chó vượt 60 ngày. Trong 2.031 lượt mèo vượt mốc này, 1.859 lượt kết thúc bằng Adoption. Bản tích hợp đối chiếu tỷ lệ với quy tắc ghép ban đầu và với tập đủ cửa sổ 60 ngày. Khoảng thời gian từ tiếp nhận đến kết cục có thể bao gồm thời gian foster, vì vậy cần thêm lịch sử vị trí và trạng thái đủ điều kiện nhận nuôi để tìm nguyên nhân chờ lâu.
-
-Codex hỗ trợ đối chiếu nhật ký này với các ô kết quả và soạn bản nháp phản tư của Phúc trong notebook tích hợp.
