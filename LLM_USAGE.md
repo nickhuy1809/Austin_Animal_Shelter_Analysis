@@ -20,25 +20,22 @@
 
 ## Chi tiết sử dụng LLM của Cao Tấn Hoàng Huy (`23127051`)
 
-**Công cụ sử dụng:** Codex
+**Công cụ sử dụng** - Codex
 
-### 1. Tổng hợp notebook và nhờ Codex chấm thử bài
+### 1. Tổng hợp notebook và chấm thử bài
 
-Codex hỗ trợ gộp ba notebook thành một bản tiếng Anh, chỉnh một số đoạn Python và sắp xếp nội dung từ tổng quan dữ liệu, EDA biến số và biến phân loại đến tám câu hỏi phân tích. Khi đọc lại bản gộp đầu, một số bước khám phá và làm sạch đã bị lược mất. Các bước đó được đưa trở lại để người đọc lần được từ dữ liệu ban đầu đến mẫu dùng trong từng biểu đồ. Phần mở đầu của mỗi câu hỏi cũng được viết lại để nêu rõ dữ liệu đầu vào, cách phân tích, cách đọc biểu đồ và quyết định mà kết quả có thể hỗ trợ.
+- **Nội dung tìm hiểu** - Cách nối kết quả khám phá và làm sạch dữ liệu với từng câu hỏi. Cách trình bày đầu vào, phương pháp, biểu đồ và kết luận để người đọc lần được từ kết quả về mẫu phân tích. Ở lượt chấm thử, Codex được yêu cầu chỉ rõ chỗ dễ mất điểm, nhất là khi biểu đồ trả lời được câu hỏi nhưng phần diễn giải chưa cho thấy ai sẽ dùng kết quả và quyết định việc gì.
+- **Cách áp dụng và kiểm chứng** - Đưa lại các bước EDA và làm sạch bị lược trong bản gộp đầu, rồi rà phần mở đầu và kết luận của tám câu hỏi. Ở §4.6, điều kiện cập nhật trạng thái rời AAC và độ trễ trung vị khoảng **79 giờ** được đặt cạnh kết quả mô phỏng. Phần cuối bài nối ba phát hiện với ba hành động, còn các bảng kiểm tra dài được chuyển xuống phụ lục.
 
-Ở vòng cuối, Codex được yêu cầu **đóng vai giám khảo chấm thử notebook** và chỉ rõ những chỗ có thể mất điểm. Một góp ý được áp dụng là đưa điều kiện vận hành lên ngay phần kết luận của §4.6. Kết quả mô phỏng chỉ phù hợp để cân nhắc triển khai khi nhân viên có thể biết ca nào đã rời AAC vào lúc phát cảnh báo. Độ trễ trung vị khoảng **79 giờ** cũng được đưa vào để người đọc đánh giá lịch chạy hằng tuần. Phần kết luận chung được rút về ba phát hiện gắn với ba quyết định, còn các bảng kiểm tra dài được chuyển xuống phụ lục.
+### 2. Kiểm định mô hình và mô phỏng cảnh báo (§4.6)
 
-### 2. Kiểm định mô hình và mô phỏng cảnh báo hằng tuần (§4.6)
+- **Nội dung tìm hiểu** - Cách dùng kết quả EDA để chọn đặc trưng có sẵn lúc tiếp nhận, nhận diện cột có thể làm rò rỉ thông tin từ tương lai và chia dữ liệu theo thời gian với khoảng đệm nhãn 30 ngày. Codex cũng hỗ trợ tìm hiểu vì sao Average Precision phù hợp khi chỉ khoảng **16,9%** ca kéo dài trên 30 ngày, và cách dùng bootstrap theo cụm tuần liên tiếp để ước lượng độ bất định của chênh lệch giữa hai quy tắc.
+- **Cách áp dụng và kiểm chứng** - Rà 41 cột gốc, giữ 10 đặc trưng có sẵn lúc tiếp nhận và kiểm thử trên các ID chưa gặp. Gradient boosting đạt AP **0,402**, so với **0,305** của logistic regression. Hai quy tắc đối chứng được chạy thêm để so sánh với hai cách xếp hạng bằng mô hình. Trên cùng **38 tuần** và **1.832 cảnh báo** mỗi phương án, chỉ xét các ca chưa ghi nhận rời AAC lúc phát cảnh báo, mô hình chung phát hiện **975 ca**, nhiều hơn quy tắc loài × tuổi **75 ca**. Chênh lệch được kiểm tra theo quý, với khoảng bootstrap 95% từ **23 đến 121 ca phát hiện thêm**.
 
-Codex hỗ trợ rà mã chọn đặc trưng, kiểm tra rò rỉ dữ liệu và viết phần so sánh các quy tắc cảnh báo. Các đặc trưng được chọn dựa trên phần EDA, chẳng hạn loài, tuổi và lý do tiếp nhận. Từ 41 cột gốc, mô hình giữ 10 đặc trưng có sẵn tại thời điểm tiếp nhận. Khi chia dữ liệu theo thời gian, khoảng đệm 30 ngày giúp bảo đảm nhãn dùng để huấn luyện đã có thể xác định tại thời điểm đó. Trên tập kiểm thử gồm các ID chưa xuất hiện trong tập huấn luyện, gradient boosting đạt **Average Precision 0,402**, so với **0,305** của logistic regression và **0,169** của mức tham chiếu.
+### 3. Phân tích ca ở lâu và mùa tiếp nhận mèo con (§4.7-§4.8)
 
-Ở bước mô phỏng, hai quy tắc đối chứng được chạy thêm là ưu tiên theo tỷ lệ ở lâu của từng nhóm loài × tuổi và ưu tiên ca đã chờ lâu nhất. Codex hỗ trợ đưa cả bốn quy tắc về cùng **38 tuần**, cùng **1.832 cảnh báo** mỗi phương án và cùng điều kiện chỉ xét các ca chưa ghi nhận rời AAC. Mô hình chung phát hiện **975 ca** trên 30 ngày, nhiều hơn **75 ca** so với quy tắc loài × tuổi. Chênh lệch được kiểm tra theo quý và bằng bootstrap theo cụm tuần liên tiếp, với khoảng 95% từ **23 đến 121 ca phát hiện thêm**. Nếu ưu tiên chó trưởng thành, xếp hạng theo nhóm phát hiện thêm **108 ca trong nhóm này**, đồng thời giảm **241 ca phát hiện trên toàn trung tâm** so với mô hình chung. Các con số này được đưa vào bài để người phụ trách có thể cân nhắc giữa hai mục tiêu dưới cùng một hạn mức cảnh báo.
-
-### 3. Phân tích ca ở lâu và mùa tiếp nhận mèo con (§4.7–§4.8)
-
-Ở §4.7, Codex hỗ trợ tính tỷ trọng ngày theo dõi và vẽ đường tích lũy khi xếp các ca từ dài nhất đến ngắn nhất. Trong nhóm lượt mèo hoang có kết quả được ghi nhận, **22,3%** kéo dài trên 30 ngày và chiếm **73,0%** tổng số ngày theo dõi khi giới hạn mỗi lượt ở 60 ngày. Phát hiện này được dùng để đề xuất ưu tiên rà hồ sơ nhóm ở lâu. Vì khoảng thời gian giữa hai sự kiện có thể bao gồm cả thời gian foster, việc ước tính số chỗ nuôi cần thêm lịch sử vị trí của từng ca.
-
-Ở §4.8, Codex hỗ trợ tổng hợp lượt tiếp nhận mèo hoang dưới tám tuần tuổi theo tháng, vẽ heatmap theo năm và kiểm tra lại theo số lượt trên mỗi ngày để tính đến độ dài tháng. Tháng 5 đứng đầu **3 trong 4 năm** từ 2014 đến 2017, với trung vị **574 lượt**. Kết quả là căn cứ để đề xuất điều phối viên bắt đầu tuyển người chăm sóc foster và chuẩn bị vật tư từ tháng 4, rồi điều chỉnh theo số lượt tiếp nhận thực tế.
+- **Nội dung tìm hiểu** - Ở §4.7, tìm cách trình bày đồng thời tỷ trọng số ca và tỷ trọng số ngày theo dõi, rồi dùng đường tích lũy để xem số ngày tập trung vào nhóm ca dài đến mức nào. Ở §4.8, tìm cách dùng heatmap năm × tháng để kiểm tra đỉnh mùa có lặp lại qua các năm và so sánh số lượt trên mỗi ngày để tính đến độ dài tháng.
+- **Cách áp dụng và kiểm chứng** - Ở §4.7, giới hạn mỗi lượt ở 60 ngày và đối chiếu với cách tính không giới hạn. Trong nhóm mèo hoang có kết quả được ghi nhận, **22,3%** lượt kéo dài trên 30 ngày và chiếm **73,0%** tổng số ngày theo dõi đã giới hạn. Kết quả giúp ưu tiên rà hồ sơ. Việc quy đổi sang nhu cầu chỗ nuôi cần bổ sung lịch sử vị trí để tách thời gian tại trung tâm và thời gian foster. Ở §4.8, đối chiếu đỉnh của từng năm với trung vị theo tháng. Tháng 5 đứng đầu **3 trong 4 năm**, làm căn cứ đề xuất chuẩn bị foster từ tháng 4.
 
 ---
 
