@@ -14,7 +14,8 @@
 | 4 | EDA cột numeric & kiểm toán chất lượng (§§1.3–1.6, §2) | Tạ Bỉnh Phong — 24127100 | **Codex** | Research cách kiểm tra chéo timestamp bị đảo giữa bảng ghép và bảng nguồn; đối chiếu công thức tính tuổi, đơn vị ngày/tuần/tháng/năm và kiểm tra phân nhóm Spearman | Viết code đối soát: phát hiện 497 dòng đảo giờ vào/ra, 76.885 dòng `dob_monthyear` bị lặp, `intake_number` đếm ngược 100%, và 179 ca tháng 3/2018 bị khuyết trong bản 2018 (đối chiếu qua bản 2024). |
 | 5 | Phân tích thống kê §4.4–4.5 | Tạ Bỉnh Phong — 24127100 | **Antigravity** | Research lý thuyết chuẩn hóa trực tiếp trên tập giao chung (common-support), bootstrap theo cụm `animal_id` để tránh trùng lặp cá thể, và kiểm tra độ nhạy khi thời điểm xuất trại mơ hồ | Tham khảo hướng dẫn cú pháp `np.bincount` để tính trọng số cụm nhanh và chính xác; đối chiếu lại từng bảng tổng hợp thủ công trên `valid_df` (79.139 dòng) để xác nhận khoảng tin cậy 95%. |
 | 6 | Web demo minh họa mô hình §4.6 | Tạ Bỉnh Phong — 24127100 | **Antigravity** | Tham khảo cách dựng ứng dụng FastAPI để minh họa mô hình §4.6 trong buổi bảo vệ. | Đối chiếu chỉ số hiển thị trên web demo với kết quả trong notebook. |
-| 7 | EDA cột categorical (§3) & câu hỏi §4.1–§4.3 | Dư Hoài Phúc — 24127104 | *[Tự điền công cụ]* | *[Tự điền nội dung hỏi khi làm EDA categorical & §4.1–§4.3]* | *[Tự điền cách kiểm chứng và chỉnh sửa]* |
+| 7 | EDA biến phân loại (§3) và so sánh kết cục chó, mèo (§4.1) | Dư Hoài Phúc — 24127104 | **Codex** | Hỗ trợ viết và sửa notebook Python, giải thích mẫu số của các tỷ lệ, so sánh kết cục theo loài và loại tiếp nhận. | Chạy notebook trên CSV gốc, đối chiếu bảng đếm với tỷ lệ theo nhóm, kiểm tra độ nhạy khi bỏ trùng và tính khoảng bootstrap theo mã con vật. |
+| 8 | Kết cục theo mốc 30/60 ngày và các lượt đi lạc kéo dài (§4.2–§4.3) | Dư Hoài Phúc — 24127104 | **Codex** | Hỗ trợ ghép sự kiện theo mã con vật, xác định mẫu theo dõi chung và dựng biểu đồ thời gian đến kết cục. | Chạy notebook phân tích trên ba CSV, đối chiếu số lượt với tỷ lệ theo loài, rồi rà lại kết quả trong notebook tích hợp. Đến ngày 60, Adoption được ghi nhận ở **30,2%** lượt mèo và **42,2%** lượt chó. Trong **2.031** lượt mèo kéo dài trên 60 ngày đã ghép được kết cục, **1.859** kết thúc bằng Adoption. |
 
 ---
 
@@ -63,6 +64,31 @@
 
 ---
 
-## Phần ghi chú dành cho Dư Hoài Phúc
+## Chi tiết sử dụng LLM của Dư Hoài Phúc (`24127104`)
 
-- **Dư Hoài Phúc (`24127104`):** *[Điền chi tiết các lần dùng LLM (nếu có) cho phần EDA cột categorical và các câu §4.1–§4.3.]*
+**Công cụ sử dụng** — Codex. Mục 1–2 ghi lại lần phân tích ban đầu trên 79.672 dòng của bảng ghép gốc. Mục 3–4 ghi lại lần tiếp tục nghiên cứu luồng Stray, đối chiếu với các bảng và biểu đồ đã chạy trong notebook tích hợp.
+
+### 1. Kiểm tra chất lượng và trình bày biến phân loại (§3)
+
+- **Nội dung trao đổi.** Yêu cầu Codex tham khảo notebook numeric để xây dựng EDA phân loại và giải thích các chỉ số khó đọc. Chẳng hạn, với ngưỡng hiếm dưới 1% tổng số dòng, một chỉ số đếm số **nhãn** hiếm, còn chỉ số kia đo tỷ lệ **dòng** mang các nhãn đó. Theo góp ý trong quá trình đọc, Codex chỉnh tiêu đề và trục biểu đồ sang tiếng Anh, giữ phần diễn giải bằng tiếng Việt và bổ sung kiểm tra ngoại lệ cho biểu đồ thời gian lưu trú.
+- **Cách kiểm chứng.** Đối chiếu các bản ghi cùng mã con vật và thời điểm vào. Có 35 bản sao hoàn toàn. Sau khi bỏ các bản sao này, khóa của A672744 vẫn còn hai bản ghi khác nhau về loại tiếp nhận và nơi tìm thấy. Notebook giữ dữ liệu gốc cho EDA và tính lại tỷ lệ nhận nuôi khi chỉ giữ dòng đầu mỗi khóa. Với thời gian lưu trú, notebook đếm riêng các điểm ngoài ngưỡng 1,5 × IQR của từng loài để người đọc biết những điểm nào bị ẩn trên biểu đồ hộp.
+- **Điều rút ra từ bảng.** Khoảng 82,6% lượt Adoption thiếu `outcome_subtype`, trong khi tất cả lượt Transfer đều có ghi trường này. Nếu chỉ giữ dòng đủ subtype, phép so sánh sẽ loại phần lớn lượt Adoption nhưng giữ nguyên nhóm Transfer. Vì vậy, báo cáo tỷ lệ thiếu trong từng kết cục có ý nghĩa hơn một tỷ lệ thiếu chung.
+
+### 2. So sánh kết cục giữa mèo và chó (§4.1)
+
+- **Nội dung trao đổi.** Yêu cầu phần nhận xét giải thích điều gì thay đổi khi phân tầng theo loại tiếp nhận. Codex hỗ trợ lập bảng số lượt và tỷ lệ nhận nuôi, dùng các lượt có kết cục đã biết trong từng nhóm làm mẫu số.
+- **Cách kiểm chứng và diễn giải.** Trong bảng gốc, tỷ lệ nhận nuôi của mèo khoảng 42,9%, của chó khoảng 45,4%. Khi chỉ xét lượt đi lạc (Stray), tỷ lệ tương ứng là 38,2% và 46,7%. Với lượt chủ giao lại (Owner Surrender), chiều chênh lệch đổi lại, ở mức 64,7% và 57,5%. Do đó, dùng riêng tỷ lệ chung để mô tả mọi hình thức tiếp nhận sẽ che mất khác biệt giữa các nhóm. Notebook còn lấy mẫu lại 500 lần theo mã con vật để giữ các lượt của cùng cá thể đi cùng nhau. Khoảng bootstrap 95% cho chênh lệch thô mèo trừ chó là từ −3,27 đến −1,73 điểm phần trăm.
+
+Ở bản tích hợp, khoảng 95% cho chênh lệch Adoption trong nhóm Stray dùng 2.000 lần lấy mẫu theo ID. Chênh lệch mèo trừ chó là −8,49 điểm phần trăm, với khoảng từ −9,32 đến −7,62. Khi dùng tập ghép lọc chặt hơn, chênh lệch là −8,34 điểm phần trăm.
+
+### 3. Kết cục ghi nhận trong 30 và 60 ngày (§4.2)
+
+- **Nội dung trao đổi.** Codex hỗ trợ đối soát thời điểm tiếp nhận và kết cục với hai bảng sự kiện nguồn, dựng dòng thời gian theo mã con vật và chọn cùng một mẫu số cho mốc 30 và 60 ngày. Mẫu gồm các lượt tiếp nhận chó và mèo đi lạc có đủ cửa sổ theo dõi 60 ngày. Các lượt chưa ghép được, ghép mơ hồ hoặc có bản ghi kết cục trống vẫn nằm trong mẫu số.
+- **Cách kiểm chứng.** Đối chiếu số lượt với tỷ lệ trên 22.762 lượt mèo và 31.362 lượt chó trong notebook tích hợp. Adoption tăng từ 18,6% ở ngày 30 lên 30,2% ở ngày 60 với mèo, và từ 37,5% lên 42,2% với chó. Bản tích hợp còn so sánh hai cách xử lý kết cục trùng thời điểm tái tiếp nhận. Chênh lệch tuyệt đối lớn nhất giữa hai cách là 0,003 điểm phần trăm trên các tỷ lệ được so sánh.
+
+### 4. Thời gian đến kết cục của các lượt đi lạc đã ghép (§4.3)
+
+- **Nội dung trao đổi.** Codex hỗ trợ dùng chung ngưỡng 30 và 60 ngày cho hai loài, vẽ đường tỷ lệ lượt vượt từng mốc và lập bảng kết cục của nhóm trên 60 ngày. Codex cũng hỗ trợ biên tập biểu đồ và bản tóm tắt tiếng Anh, ghi rõ mẫu số và phạm vi lịch sử.
+- **Cách kiểm chứng.** Đọc độ dài lượt trên tập ghép được đúng một kết cục đã ghi loại. Có 8,9% lượt mèo và 5,2% lượt chó vượt 60 ngày. Trong 2.031 lượt mèo vượt mốc này, 1.859 lượt kết thúc bằng Adoption. Bản tích hợp đối chiếu tỷ lệ với quy tắc ghép ban đầu và với tập đủ cửa sổ 60 ngày. Khoảng thời gian từ tiếp nhận đến kết cục có thể bao gồm thời gian foster, vì vậy cần thêm lịch sử vị trí và trạng thái đủ điều kiện nhận nuôi để tìm nguyên nhân chờ lâu.
+
+Codex hỗ trợ đối chiếu nhật ký này với các ô kết quả và soạn bản nháp phản tư của Phúc trong notebook tích hợp.
