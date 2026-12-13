@@ -5,10 +5,13 @@ from __future__ import annotations
 import json
 import warnings
 from pathlib import Path
+import sys
 
 import joblib
 import numpy as np
 import pandas as pd
+import sklearn
+from sklearn.base import clone
 from sklearn.compose import ColumnTransformer
 from sklearn.dummy import DummyClassifier
 from sklearn.ensemble import HistGradientBoostingClassifier
@@ -22,11 +25,24 @@ from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, OrdinalEnc
 from threadpoolctl import threadpool_limits
 
 BASE_DIR = Path(__file__).resolve().parent
-PROCESSED_DATA_PATH = BASE_DIR.parent / "data" / "processed" / "aac_intakes_outcomes_clean.csv"
-DATA_PATH = PROCESSED_DATA_PATH if PROCESSED_DATA_PATH.exists() else (BASE_DIR.parent / "aac_intakes_outcomes_clean.csv")
+REPO_ROOT = BASE_DIR.parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from src.data_loader import build_clean_linked_table
+from src.ml_pipeline import (
+    AGE_COL,
+    AGE_EDGES,
+    AGE_LABELS,
+    CATEGORICAL_COLS,
+    FEATURE_COLS,
+    NUMERIC_COLS,
+    age_group_series,
+    prepare_ml_features as prepare_features,
+)
+
 ARTIFACTS_DIR = BASE_DIR / "artifacts"
 
-AGE_COL = "age_upon_intake_(days)"
 ID_COL = "animal_id"
 DATE_COL = "intake_datetime"
 TARGET_COL = "stay_gt_30"
@@ -35,22 +51,6 @@ CAPACITY = 0.15
 SEED = 96
 TEST_START = pd.Timestamp("2017-01-01")
 TEST_END = pd.Timestamp("2017-10-01")
-
-NUMERIC_COLS = [AGE_COL, "intake_hour"]
-CATEGORICAL_COLS = [
-    "intake_month",
-    "intake_weekday",
-    "animal_type",
-    "intake_type",
-    "intake_condition",
-    "sex_upon_intake",
-    "breed",
-    "color",
-]
-FEATURE_COLS = NUMERIC_COLS + CATEGORICAL_COLS
-
-AGE_EDGES = [0, 60, 180, 365, 1095, np.inf]
-AGE_LABELS = ["<2 mo", "2–6 mo", "6–12 mo", "1–3 yr", "3+ yr"]
 
 FEATURE_DISPLAY_NAMES = {
     AGE_COL: "Intake age (days)",
@@ -64,27 +64,6 @@ FEATURE_DISPLAY_NAMES = {
     "breed": "Breed",
     "color": "Coat color",
 }
-
-
-def prepare_features(df: pd.DataFrame) -> pd.DataFrame:
-    """Normalize intake feature dtypes consistently across training, batch CSV, and single inference."""
-    out = df[FEATURE_COLS].copy()
-    out[AGE_COL] = pd.to_numeric(out[AGE_COL], errors="coerce").clip(lower=0)
-    out["intake_hour"] = pd.to_numeric(out["intake_hour"], errors="coerce").clip(lower=0, upper=23)
-    for col in CATEGORICAL_COLS:
-        series = out[col]
-        if col == "intake_month":
-            num = pd.to_numeric(series, errors="coerce")
-            out[col] = num.map(lambda v: str(int(v)) if pd.notna(v) else np.nan)
-        else:
-            out[col] = series.where(series.notna(), np.nan).map(
-                lambda v: str(v).strip() if pd.notna(v) and str(v).strip() != "" else np.nan
-            )
-    return out
-
-
-def age_group_series(ages: pd.Series) -> pd.Series:
-    return pd.cut(ages, AGE_EDGES, right=False, labels=AGE_LABELS)
 
 
 def downsample_pr_curve(y_true: np.ndarray, y_score: np.ndarray, max_points: int = 90) -> list[dict[str, float]]:
@@ -106,11 +85,8 @@ def numeric_steps(scale: bool) -> list[tuple[str, Pipeline, list[str]]]:
 
 
 def main() -> None:
-    if not DATA_PATH.exists():
-        raise FileNotFoundError(f"Dataset not found at {DATA_PATH}")
-
     ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
-    raw = pd.read_csv(DATA_PATH, low_memory=False)
+    raw, _ = build_clean_linked_table(export_clean_csv=True)
     raw[DATE_COL] = pd.to_datetime(raw[DATE_COL])
     raw["outcome_datetime"] = pd.to_datetime(raw["outcome_datetime"])
 
@@ -127,11 +103,17 @@ def main() -> None:
     )
     stay = cohort["outcome_datetime"] - cohort[DATE_COL]
     assert stay.ge(pd.Timedelta(0)).all()
+    assert np.array_equal(stay.gt(HORIZON), cohort["time_in_shelter_days"].gt(30))
     cohort[TARGET_COL] = stay.gt(HORIZON).astype(int)
 
     train = cohort.loc[cohort[DATE_COL].lt(TEST_START - HORIZON)].reset_index(drop=True)
     test = cohort.loc[cohort[DATE_COL].ge(TEST_START)].reset_index(drop=True)
     new_id = ~test[ID_COL].isin(train[ID_COL])
+
+    assert len(cohort) == 64_248
+    assert len(train) == 50_434
+    assert len(test) == 12_646
+    assert int(new_id.sum()) == 11_773
 
     # Expanding time-series CV folds with 30-day label embargo & unseen-ID validation
     splits = []
@@ -165,18 +147,12 @@ def main() -> None:
         + [
             (
                 "categories",
-                Pipeline([
-                    ("fill", SimpleImputer(strategy="constant", fill_value="Missing")),
-                    (
-                        "ordinal",
-                        OrdinalEncoder(
-                            handle_unknown="use_encoded_value",
-                            unknown_value=np.nan,
-                            min_frequency=60,
-                            max_categories=48,
-                        ),
-                    ),
-                ]),
+                OrdinalEncoder(
+                    handle_unknown="use_encoded_value",
+                    unknown_value=np.nan,
+                    min_frequency=60,
+                    max_categories=48,
+                ),
                 CATEGORICAL_COLS,
             )
         ]
@@ -235,7 +211,7 @@ def main() -> None:
     oof_probs = []
     with warnings.catch_warnings(), threadpool_limits(limits=4):
         for fit_idx, val_idx in splits:
-            fold_model = searches["HistGradientBoosting"].estimator.set_params(**best_params["HistGradientBoosting"])
+            fold_model = clone(searches["HistGradientBoosting"].estimator).set_params(**best_params["HistGradientBoosting"])
             fold_model.fit(X_train.iloc[fit_idx], y_train[fit_idx])
             oof_probs.append(fold_model.predict_proba(X_train.iloc[val_idx])[:, 1])
     cv_oof_thresh = float(np.quantile(np.concatenate(oof_probs), 1.0 - CAPACITY))
@@ -322,7 +298,8 @@ def main() -> None:
     for col in NUMERIC_COLS:
         baseline_profile[col] = float(X_train[col].median())
     for col in CATEGORICAL_COLS:
-        baseline_profile[col] = str(X_train[col].mode().iloc[0])
+        mode_val = X_train[col].mode().iloc[0]
+        baseline_profile[col] = int(mode_val) if col == "intake_month" else str(mode_val)
 
     # Build 38-week simulation records (complete Monday-Sunday weeks in Jan-Sep 2017)
     week_anchor = test[DATE_COL].dt.to_period("W-SUN").dt.start_time
@@ -368,6 +345,11 @@ def main() -> None:
     g_alerts, g_hits = count_hits("raw_score", False)
     s_alerts, s_hits = count_hits("training_age_rate", False)
     print(f"38-week 15% live check -> Alerts: {g_alerts:,} | Global hits: {g_hits:,} | Species×Age hits: {s_hits:,} (gain: {g_hits - s_hits:+d})")
+    ap_by_name = {m["model"]: m["ap"] for m in unseen_metrics}
+    assert round(ap_by_name["HistGradientBoosting"], 3) == 0.402
+    assert 0.300 <= ap_by_name["Logistic Regression"] <= 0.310
+    assert round(ap_by_name["Dummy"], 3) == 0.169
+    assert g_alerts == 1832 and g_hits == 975 and s_hits == 900
 
     weekly_records = []
     for _, r in weekly_df.iterrows():
@@ -494,6 +476,7 @@ def main() -> None:
         "train_thresh": train_thresh,
         "base_rate": float(y_unseen.mean()),
         "feature_columns": FEATURE_COLS,
+        "sklearn_version": sklearn.__version__,
     }
     joblib.dump(bundle, ARTIFACTS_DIR / "model_bundle.joblib", compress=3)
 
@@ -509,6 +492,7 @@ def main() -> None:
             "cv_scores": {k: round(v, 4) for k, v in cv_scores.items()},
             "best_params": best_params,
             "num_weeks": int(weekly_df["week_start"].nunique()),
+            "sklearn_version": sklearn.__version__,
         },
         "unseen_metrics": unseen_metrics,
         "pr_curves": pr_curves,

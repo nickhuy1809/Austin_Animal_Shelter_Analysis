@@ -30,19 +30,18 @@ AGE_LABELS = ["<2 mo", "2–6 mo", "6–12 mo", "1–3 yr", "3+ yr"]
 
 
 def prepare_ml_features(df: pd.DataFrame) -> pd.DataFrame:
-    """Normalize the 10 intake-only ML features consistently across training and inference."""
+    """Normalize the 10 intake-only ML features to match Notebook §4.6 dtypes exactly."""
     out = df[FEATURE_COLS].copy()
     out[AGE_COL] = pd.to_numeric(out[AGE_COL], errors="coerce").clip(lower=0)
     out["intake_hour"] = pd.to_numeric(out["intake_hour"], errors="coerce").clip(lower=0, upper=23)
+    out["intake_month"] = pd.to_numeric(out["intake_month"], errors="coerce").fillna(1).astype(int)
     for col in CATEGORICAL_COLS:
-        series = out[col]
         if col == "intake_month":
-            num = pd.to_numeric(series, errors="coerce")
-            out[col] = num.map(lambda v: str(int(v)) if pd.notna(v) else np.nan)
-        else:
-            out[col] = series.where(series.notna(), np.nan).map(
-                lambda v: str(v).strip() if pd.notna(v) and str(v).strip() != "" else np.nan
-            )
+            continue
+        series = out[col]
+        out[col] = series.where(series.notna(), np.nan).map(
+            lambda v: str(v).strip() if pd.notna(v) and str(v).strip() != "" else np.nan
+        )
     return out
 
 
@@ -60,7 +59,7 @@ def _numeric_steps(scale: bool) -> list[tuple[str, Pipeline, list[str]]]:
 
 
 def build_logreg_pipeline(c_value: float = 0.1, seed: int = 96) -> Pipeline:
-    """Build the intake-time Logistic Regression pipeline."""
+    """Build the intake-time Logistic Regression pipeline matching Cell 126."""
     prep = ColumnTransformer(
         _numeric_steps(scale=True)
         + [
@@ -81,24 +80,18 @@ def build_logreg_pipeline(c_value: float = 0.1, seed: int = 96) -> Pipeline:
 
 
 def build_hgb_pipeline(max_iter: int = 200, max_leaf_nodes: int = 4, seed: int = 96) -> Pipeline:
-    """Build the intake-time HistGradientBoosting pipeline with native discrete categorical handling."""
+    """Build the intake-time HistGradientBoosting pipeline matching Cell 126 verbatim."""
     prep = ColumnTransformer(
         _numeric_steps(scale=False)
         + [
             (
                 "categories",
-                Pipeline([
-                    ("fill", SimpleImputer(strategy="constant", fill_value="Missing")),
-                    (
-                        "ordinal",
-                        OrdinalEncoder(
-                            handle_unknown="use_encoded_value",
-                            unknown_value=np.nan,
-                            min_frequency=60,
-                            max_categories=48,
-                        ),
-                    ),
-                ]),
+                OrdinalEncoder(
+                    handle_unknown="use_encoded_value",
+                    unknown_value=np.nan,
+                    min_frequency=60,
+                    max_categories=48,
+                ),
                 CATEGORICAL_COLS,
             )
         ]

@@ -1,6 +1,12 @@
 """Reusable modules for the Austin Animal Center data science workflow."""
 
-from .data_loader import CORE_CHECKSUMS, LATER_CHECKSUMS, ensure_core_csvs, load_source_tables
+from .data_loader import (
+    CORE_CHECKSUMS,
+    LATER_CHECKSUMS,
+    build_clean_linked_table,
+    ensure_core_csvs,
+    load_source_tables,
+)
 from .ml_pipeline import (
     AGE_COL,
     AGE_EDGES,
@@ -27,6 +33,7 @@ __all__ = [
     "NUMERIC_COLS",
     "age_group_series",
     "apply_plot_style",
+    "build_clean_linked_table",
     "build_hgb_pipeline",
     "build_logreg_pipeline",
     "chart_grid",
