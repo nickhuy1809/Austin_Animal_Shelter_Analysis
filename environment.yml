@@ -3,19 +3,19 @@ channels:
   - conda-forge
   - defaults
 dependencies:
-  - python=3.11
+  - python=3.10
   - jupyterlab
   - ipykernel
-  - numpy>=1.26
-  - pandas>=2.1
+  - numpy==1.26.4
+  - pandas==2.3.2
   - scipy>=1.11
   - matplotlib>=3.8
   - seaborn>=0.13
-  - scikit-learn>=1.5
-  - joblib>=1.4
-  - threadpoolctl>=3.4
+  - scikit-learn==1.7.2
+  - joblib==1.4.2
+  - threadpoolctl==3.6.0
   - pip
   - pip:
-      - fastapi
-      - uvicorn[standard]
-      - python-multipart
+      - fastapi==0.162.5
+      - uvicorn[standard]==0.54.0
+      - python-multipart==0.0.6

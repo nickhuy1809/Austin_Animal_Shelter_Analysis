@@ -51,7 +51,7 @@ Austin_Animal_Shelter_Analysis/
 
 - **Subject & Operational Context:** Administrative intake and outcome event logs from **Austin Animal Center (AAC)**, the largest no-kill municipal shelter in the United States. Records capture arrival routes (`Stray`, `Owner Surrender`, `Public Assist`, `Euthanasia Request`), animal attributes (species, intake age, sex/sterilization, breed, coat color), and recorded exits (`Adoption`, `Transfer`, `Return to Owner`, `Euthanasia`, etc.).
 - **Primary Sources & Publication Dates:**
-  1. **City of Austin Open Data Portal:** Live administrative event tables ([Intakes `wter-evkm`](https://data.austintexas.gov/d/wter-evkm) · [Outcomes `9t4d-g238`](https://data.austintexas.gov/d/9t4d-g238)), continuously published since **October 2013**.
+  1. **City of Austin Open Data Portal:** Legacy administrative event tables ([Intakes `wter-evkm`](https://data.austintexas.gov/d/wter-evkm) · [Outcomes `9t4d-g238`](https://data.austintexas.gov/d/9t4d-g238)) whose recorded events span from **October 2013** through **May 5, 2025**; on the official City portal, the **Intakes** dataset was created in **2015** and the **Outcomes** dataset was created in **2016**.
   2. **Primary Snapshot Used (Kaggle Version 1):** Aaron Schlegel's [**Austin Animal Center Shelter Intakes and Outcomes**](https://www.kaggle.com/datasets/aaronschlegel/austin-animal-center-shelter-intakes-and-outcomes), published **April 2018** (`aac_intakes_outcomes.csv` with **79,672 rows × 41 columns**, plus standalone `aac_intakes.csv` and `aac_outcomes.csv`, covering Oct 2013 – Mar 2018 intakes and outcomes into Apr 3, 2018).
   3. **Auxiliary Validation Mirror (July 2024):** Pinned mirror of later City exports ([KathrynMercer/Austin-Animal-Center-Data](https://github.com/KathrynMercer/Austin-Animal-Center-Data/tree/b4b074e27e47c91ce47b59f9798714d1efd8a350)), exported **July 1, 2024**, used exclusively in §1.6 to verify March 2018 right-censoring.
 - **License:** Legacy City of Austin portal records carry a **Public Domain** ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)) designation; Kaggle v1 API metadata lists `"Database: Open Database, Contents: © Original Authors"`.
@@ -91,7 +91,7 @@ Austin_Animal_Shelter_Analysis/
 
 ### Step 1 — Create the Environment
 
-**Option A: Conda (`environment.yml`, Python 3.11 — recommended cross-platform setup)**
+**Option A: Conda (`environment.yml`, Python 3.10 with pinned `scikit-learn==1.7.2` matching `ml_web_app` artifacts)**
 ```bash
 conda env create -f environment.yml
 conda activate aac-ds-env

@@ -10,6 +10,7 @@ from typing import Any
 import joblib
 import numpy as np
 import pandas as pd
+import sklearn
 from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
@@ -43,7 +44,27 @@ def load_artifacts() -> tuple[dict[str, Any], dict[str, Any]]:
                 status_code=503,
                 detail="Model artifacts not found. Run `python train_model.py` in ml_web_app/ first.",
             )
-        _STATE["bundle"] = joblib.load(BUNDLE_PATH)
+        try:
+            bundle = joblib.load(BUNDLE_PATH)
+        except Exception as exc:
+            raise HTTPException(
+                status_code=503,
+                detail=(
+                    f"Failed to deserialize model_bundle.joblib under scikit-learn=={sklearn.__version__}. "
+                    "Install pinned ml_web_app/requirements.txt (scikit-learn==1.7.2) or run `python train_model.py`."
+                ),
+            ) from exc
+        expected_sk = bundle.get("sklearn_version")
+        if expected_sk and expected_sk != sklearn.__version__:
+            raise HTTPException(
+                status_code=503,
+                detail=(
+                    f"scikit-learn version mismatch: bundle built with {expected_sk}, "
+                    f"current runtime is {sklearn.__version__}. Use pinned ml_web_app/requirements.txt "
+                    "or run `python train_model.py` to rebuild artifacts for this environment."
+                ),
+            )
+        _STATE["bundle"] = bundle
         _STATE["dashboard"] = json.loads(DASHBOARD_PATH.read_text(encoding="utf-8"))
         _STATE["weekly_df"] = pd.DataFrame(_STATE["dashboard"]["weekly_records"])
     return _STATE["bundle"], _STATE["dashboard"]

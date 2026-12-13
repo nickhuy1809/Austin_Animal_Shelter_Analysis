@@ -1,4 +1,4 @@
-"""Data download, SHA-256 verification, and source table loading helpers."""
+"""Data download, SHA-256 verification, source table loading, and exact notebook cleaning pipeline."""
 
 from __future__ import annotations
 
@@ -38,11 +38,14 @@ def resolve_raw_dir(default_dir: str | Path | None = None) -> Path:
         return Path(env_dir)
     if default_dir is not None:
         return Path(default_dir)
-    repo_raw = Path(__file__).resolve().parent.parent / "data" / "raw"
+    repo_root = Path(__file__).resolve().parent.parent
+    repo_raw = repo_root / "data" / "raw"
     if (repo_raw / "aac_intakes_outcomes.csv").is_file():
         return repo_raw
-    if Path("aac_data").is_dir():
+    if Path("aac_data").is_dir() and (Path("aac_data") / "aac_intakes_outcomes.csv").is_file():
         return Path("aac_data")
+    if (repo_root / "aac_data" / "aac_intakes_outcomes.csv").is_file():
+        return repo_root / "aac_data"
     return repo_raw
 
 
@@ -86,3 +89,87 @@ def load_source_tables(data_dir: Path | None = None) -> tuple[pd.DataFrame, pd.D
     for col in ("intake_datetime", "outcome_datetime", "date_of_birth"):
         raw_df[col] = pd.to_datetime(raw_df[col], format="ISO8601")
     return raw_df, intakes, outcomes
+
+
+def build_clean_linked_table(
+    data_dir: Path | None = None,
+    export_clean_csv: bool = False,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Reproduce the exact cleaning and flagging pipeline from Austin_Animal_Center_EDA.ipynb.
+
+    Returns ``(data, raw_df)`` where ``data`` matches the notebook's ``79,636``-row cleaned table
+    with ``animal_id_intake`` renamed to ``animal_id`` and verified flags:
+    ``duplicate_conflict`` (1), ``datetime_swapped_suspect`` (497), and ``overlapping_stay`` (41).
+    """
+    resolved = ensure_core_csvs(data_dir)
+    raw_df = pd.read_csv(resolved / "aac_intakes_outcomes.csv", low_memory=False)
+    intakes = pd.read_csv(resolved / "aac_intakes.csv", low_memory=False).drop_duplicates().copy()
+    outcomes = pd.read_csv(resolved / "aac_outcomes.csv", low_memory=False).drop_duplicates().copy()
+    for frame in (intakes, outcomes):
+        frame["datetime"] = pd.to_datetime(frame["datetime"], format="ISO8601")
+
+    df = raw_df.copy()
+    for col in ("intake_datetime", "outcome_datetime", "date_of_birth"):
+        df[col] = pd.to_datetime(df[col], errors="coerce")
+
+    key = ["animal_id_intake", "intake_datetime"]
+    unique_rows = df.drop_duplicates()
+    conflict_keys = unique_rows.loc[unique_rows.duplicated(subset=key, keep=False), key].drop_duplicates()
+
+    df = df.drop_duplicates().reset_index(drop=True)
+    df = df.drop_duplicates(subset=key, keep="first").reset_index(drop=True)
+    df["duplicate_conflict"] = pd.MultiIndex.from_frame(df[key]).isin(pd.MultiIndex.from_frame(conflict_keys))
+
+    def _matches_source(source: pd.DataFrame, event: str, time_column: str) -> pd.Series:
+        details = [f"age_upon_{event}", f"{event}_type"]
+        source_keys = pd.MultiIndex.from_frame(source[["animal_id", "datetime", *details]])
+        joined_keys = pd.MultiIndex.from_frame(df[[f"animal_id_{event}", time_column, *details]])
+        return joined_keys.isin(source_keys)
+
+    forward = _matches_source(intakes, "intake", "intake_datetime") & _matches_source(
+        outcomes, "outcome", "outcome_datetime"
+    )
+    reverse = _matches_source(intakes, "intake", "outcome_datetime") & _matches_source(
+        outcomes, "outcome", "intake_datetime"
+    )
+    reverse &= df["intake_datetime"].ne(df["outcome_datetime"])
+    assert df["animal_id_intake"].eq(df["animal_id_outcome"]).all()
+    assert (forward ^ reverse).all()
+    any_swap = pd.Series(reverse, index=df.index)
+    df["datetime_swapped_suspect"] = any_swap
+
+    st = df.loc[~any_swap].sort_values(
+        ["animal_id_intake", "intake_datetime", "outcome_datetime"],
+        kind="stable",
+    )
+    by_animal = st.groupby("animal_id_intake", sort=False)
+    latest_out = by_animal["outcome_datetime"].cummax()
+    latest_prior_out = latest_out.groupby(st["animal_id_intake"], sort=False).shift()
+    next_in = by_animal["intake_datetime"].shift(-1)
+    ov_transition = st["intake_datetime"] < latest_prior_out
+    ov_involved = ov_transition | (st["outcome_datetime"] > next_in)
+    df["overlapping_stay"] = ov_involved.reindex(df.index, fill_value=False)
+
+    for p in ("intake", "outcome"):
+        dt = df[f"{p}_datetime"]
+        df[f"{p}_hour"] = dt.dt.hour
+        df[f"{p}_month"] = dt.dt.month
+        df[f"{p}_year"] = dt.dt.year
+        df[f"{p}_weekday"] = dt.dt.day_name()
+        df[f"{p}_monthyear"] = dt.dt.to_period("M").astype(str)
+    df["dob_year"] = df["date_of_birth"].dt.year
+    df["dob_month"] = df["date_of_birth"].dt.month
+    df["dob_monthyear"] = df["date_of_birth"].dt.to_period("M").astype(str)
+
+    data = df.rename(columns={"animal_id_intake": "animal_id"})
+    assert len(data) == 79_636
+    assert int(data["datetime_swapped_suspect"].sum()) == 497
+    assert int(data["duplicate_conflict"].sum()) == 1
+    assert int(data["overlapping_stay"].sum()) == 41
+
+    if export_clean_csv:
+        processed_dir = Path(__file__).resolve().parent.parent / "data" / "processed"
+        processed_dir.mkdir(parents=True, exist_ok=True)
+        data.to_csv(processed_dir / "aac_intakes_outcomes_clean.csv", index=False)
+
+    return data, raw_df
