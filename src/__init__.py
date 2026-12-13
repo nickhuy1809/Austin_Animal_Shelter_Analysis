@@ -20,7 +20,27 @@ from .ml_pipeline import (
     prepare_ml_features,
     simulate_equal_budget_weekly,
 )
-from .plotting import apply_plot_style, chart_grid, count_axis, format_count, grid, number, pct, styled_table
+
+_PLOTTING_EXPORTS = {
+    "apply_plot_style",
+    "chart_grid",
+    "count_axis",
+    "format_count",
+    "grid",
+    "number",
+    "pct",
+    "styled_table",
+}
+
+
+def __getattr__(name: str):
+    """Lazily import plotting helpers so headless/ML consumers need neither matplotlib nor IPython."""
+    if name in _PLOTTING_EXPORTS:
+        from . import plotting
+
+        return getattr(plotting, name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
 
 __all__ = [
     "AGE_COL",
